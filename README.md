@@ -1,4 +1,4 @@
-# 🚗 Gam6 Version 4.0
+# 🚗 Gam6 Version 5.0
 
 Un coinvolgente gioco arcade di guida sviluppato in Python utilizzando la libreria Pygame. Schiva gli ostacoli in arrivo, aumenta il tuo punteggio e batti il record personale scegliendo tra diversi livelli di difficoltà!
 
