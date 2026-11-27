@@ -7,7 +7,7 @@ WHITE, RED, BLUE, BLACK, GREEN, GRAY, YELLOW = (255, 255, 255), (200, 0, 0), (0,
 
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Gam6 Version 4.0")
+pygame.display.set_caption("Gam6 Version 5.0")
 clock = pygame.time.Clock()
 
 font = pygame.font.SysFont(None, 36)
@@ -38,6 +38,18 @@ class Ostacolo(pygame.sprite.Sprite):
         self.image = pygame.Surface((50, 80))
         self.image.fill(RED)
         self.rect = self.image.get_rect(topleft=(random.randint(100, WIDTH-150), -100))
+        self.speed = speed
+
+    def update(self):
+        self.rect.y += self.speed
+
+# --- NUOVA CLASSE POWER-UP (STELLA SCUDO) ---
+class PowerUp(pygame.sprite.Sprite):
+    def __init__(self, speed):
+        super().__init__()
+        self.image = pygame.Surface((30, 30))
+        self.image.fill(YELLOW)
+        self.rect = self.image.get_rect(topleft=(random.randint(110, WIDTH-140), -100))
         self.speed = speed
 
     def update(self):
@@ -109,7 +121,7 @@ def instructions_screen():
         screen.fill(BLACK)
         instr_title = game_over_font.render("ISTRUZIONI", True, GREEN)
         screen.blit(instr_title, (WIDTH//2 - 150, 80))
-        lines = ["Frecce per muoverti.", "Evita i blocchi rossi.", "Più punti = Più velocità!", "ESC per tornare."]
+        lines = ["Frecce per muoverti.", "Evita i blocchi rossi.", "Prendi le stelle gialle (Scudo)!", "ESC per tornare."]
         for i, line in enumerate(lines):
             screen.blit(font.render(line, True, WHITE), (50, 200 + i*50))
         pygame.display.flip()
@@ -123,9 +135,15 @@ def game_loop(start_speed, spawn_rate):
     player = Auto()
     all_sprites = pygame.sprite.Group(player)
     obstacles = pygame.sprite.Group()
+    powerups = pygame.sprite.Group()  # Gruppo per i potenziamenti
+    
     score = 0
     obs_speed = start_speed
     running = True
+
+    # Variabili per gestire lo scudo di invincibilità
+    shield_active = False
+    shield_timer = 0
 
     while running:
         clock.tick(60)
@@ -139,11 +157,27 @@ def game_loop(start_speed, spawn_rate):
 
         all_sprites.update()
 
-        # Lo spawn rate ora dipende dalla difficoltà scelta
+        # Spawn ostacoli
         if random.randint(1, spawn_rate) == 1:
             new_obs = Ostacolo(obs_speed)
             all_sprites.add(new_obs)
             obstacles.add(new_obs)
+
+        # Spawn casuale Power-Up (Stella Scudo)
+        if random.randint(1, 300) == 1:
+            new_pw = PowerUp(obs_speed)
+            all_sprites.add(new_pw)
+            powerups.add(new_pw)
+
+        # Gestione scudo a tempo (5 secondi = 300 frame a 60 FPS)
+        if shield_active:
+            player.image.fill(YELLOW) # Auto diventa gialla se protetta
+            shield_timer -= 1
+            if shield_timer <= 0:
+                shield_active = False
+                player.image.fill(BLUE) # Torna blu allo scadere dello scudo
+        else:
+            player.image.fill(BLUE)
 
         for o in list(obstacles):
             if o.rect.top > HEIGHT:
@@ -152,12 +186,35 @@ def game_loop(start_speed, spawn_rate):
                 if score % 5 == 0:
                     obs_speed += 0.5 # Aumento velocità più bilanciato
 
+        # Gestione uscita schermo power-up
+        for p in list(powerups):
+            if p.rect.top > HEIGHT:
+                p.kill()
+
+        # Collisione con i power-up (Stella)
+        if pygame.sprite.spritecollide(player, powerups, True):
+            shield_active = True
+            shield_timer = 300 # Durata dello scudo in frame (300 = 5 secondi)
+
+        # Collisione con gli ostacoli (gestita in base allo scudo)
         if pygame.sprite.spritecollide(player, obstacles, False):
-            running = False
+            if shield_active:
+                # Se lo scudo è attivo, distruggiamo l'ostacolo toccato senza morire
+                for o in pygame.sprite.spritecollide(player, obstacles, True):
+                    pass
+            else:
+                running = False
 
         all_sprites.draw(screen)
+        
+        # Testi a schermo (Punteggio e stato dello scudo)
         score_surf = font.render(f"Punteggio: {score}", True, WHITE)
         screen.blit(score_surf, (10, 10))
+
+        if shield_active:
+            shield_surf = font.render(f"SCUDO: {shield_timer // 60 + 1}s", True, YELLOW)
+            screen.blit(shield_surf, (10, 50))
+
         pygame.display.flip()
 
     if score > high_score: high_score = score
